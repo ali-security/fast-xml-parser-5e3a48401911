@@ -455,4 +455,25 @@ describe("XMLParser StopNodes", function () {
     expect(result).toEqual(expected);
 
   });
+  it("should not take quadratic time on unclosed '<' inside a stop node", function () {
+    const parser = new XMLParser({ stopNodes: ["*.script"] });
+    const xmlData = "<root><script>" + "<a".repeat(50000);
+    const start = Date.now();
+    expect(() => parser.parse(xmlData)).toThrowError("Unexpected end of script");
+    expect(Date.now() - start).toBeLessThan(2000);
+  });
+
+  it("should still find the closing tag after unclosed '<' inside a stop node", function () {
+    const parser = new XMLParser({ stopNodes: ["*.script"] });
+    const xmlData = "<root><script>x <'a; <script>y</script></script></root>";
+    const result = parser.parse(xmlData);
+    expect(result).toEqual({ root: { script: "x <'a; <script>y</script>" } });
+  });
+
+  it("should treat stray '<' inside a stop node as text after lenient fallback", function () {
+    const parser = new XMLParser({ stopNodes: ["*.script"] });
+    const xmlData = "<root><script>a \"<\" b < c <d></script></root>";
+    const result = parser.parse(xmlData);
+    expect(result).toEqual({ root: { script: "a \"<\" b < c <d>" } });
+  });
 });
