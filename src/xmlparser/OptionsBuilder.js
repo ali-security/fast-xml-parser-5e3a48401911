@@ -40,7 +40,47 @@ export const defaultOptions = {
     // skipEmptyListItem: false
     captureMetaData: false,
 };
-   
+
+/**
+ * Normalizes processEntities option for backward compatibility
+ * @param {boolean|object} value
+ * @returns {object} Always returns normalized object
+ */
+function normalizeProcessEntities(value) {
+    // Boolean backward compatibility
+    if (typeof value === 'boolean') {
+      return {
+        enabled: value, // true or false
+        maxEntitySize: 10000,
+        maxExpansionDepth: 10000,
+        maxTotalExpansions: Infinity,
+        maxExpandedLength: 100000,
+        allowedTags: null,
+        tagFilter: null
+      };
+    }
+
+    // Object config - merge with defaults
+    if (typeof value === 'object' && value !== null) {
+      return {
+        enabled: value.enabled !== false, // default true if not specified
+        maxEntitySize: value.maxEntitySize ?? 10000,
+        maxExpansionDepth: value.maxExpansionDepth ?? 10000,
+        maxTotalExpansions: value.maxTotalExpansions ?? Infinity,
+        maxExpandedLength: value.maxExpandedLength ?? 100000,
+        allowedTags: value.allowedTags ?? null,
+        tagFilter: value.tagFilter ?? null
+      };
+    }
+
+    // Any other value keeps its truthiness, so null/undefined stay disabled
+    return normalizeProcessEntities(!!value);
+}
+
 export const buildOptions = function(options) {
-    return Object.assign({}, defaultOptions, options);
+    const built = Object.assign({}, defaultOptions, options);
+
+    // Always normalize processEntities for backward compatibility and validation
+    built.processEntities = normalizeProcessEntities(built.processEntities);
+    return built;
 };

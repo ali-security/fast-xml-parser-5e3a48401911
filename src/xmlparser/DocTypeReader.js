@@ -1,8 +1,9 @@
 import {isName} from '../util.js';
 
 export default class DocTypeReader{
-    constructor(processEntities){
-        this.suppressValidationErr = !processEntities;
+    constructor(options){
+        this.suppressValidationErr = !options || options.enabled === false;
+        this.options = options;
     }
     
     readDocType(xmlData, i){
@@ -112,6 +113,16 @@ export default class DocTypeReader{
         // Read entity value (internal entity)
         let entityValue = "";
         [i, entityValue] = this.readIdentifierVal(xmlData, i, "entity");
+
+        // Validate entity size
+        if (this.options.enabled !== false &&
+            this.options.maxEntitySize &&
+            entityValue.length > this.options.maxEntitySize) {
+            throw new Error(
+                `Entity "${entityName}" size (${entityValue.length}) exceeds maximum allowed size (${this.options.maxEntitySize})`
+            );
+        }
+
         i--;
         return [entityName, entityValue, i ];
     }
