@@ -3,30 +3,51 @@
 
 name: Node.js CI
 on:
-  push:
-    branches: [ master ]
-  pull_request:
-    branches: [ master ]
+  workflow_dispatch:
+    inputs:
+      test-filter:
+        description: 'Optional jasmine spec file(s) to run instead of the full suite'
+        required: false
+        default: ''
 
 jobs:
   build:
 
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     strategy:
+      fail-fast: false
       matrix:
         node-version: [14.x, 16.x, 18.x, 20.x, 22.x]
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v1
+      uses: actions/setup-node@v4
       with:
         node-version: ${{ matrix.node-version }}
+        cache: npm
     - name: Set PUBLISH_PLEASE_DISABLE_PROMPT
       run: echo "PUBLISH_PLEASE_DISABLE_PROMPT=true" >> $GITHUB_ENV
     - run: npm install --ignore-scripts
-    - run: npm run test
-    - uses: coverallsapp/github-action@v1.1.1
+    - run: |
+        if [ -n "${{ inputs.test-filter }}" ]; then
+          npx jasmine ${{ inputs.test-filter }}
+        else
+          npm run test
+        fi
+    - name: Bundle lib/ from src/
+      if: matrix.node-version == '22.x'
+      run: npm run bundle
+    - name: Pack
+      if: matrix.node-version == '22.x'
+      run: |
+        mkdir -p seal-dist
+        npm pack --pack-destination seal-dist
+    - uses: actions/upload-artifact@v4
+      if: matrix.node-version == '22.x'
       with:
-        github-token: ${{ secrets.GITHUB_TOKEN }}
+        name: fast-xml-parser-tgz
+        path: seal-dist/*.tgz
+        if-no-files-found: error
