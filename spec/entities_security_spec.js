@@ -675,4 +675,29 @@ describe("XMLParser entity expansion security", function () {
       expect(result.root).toEqual('ACME Corp'.repeat(1100));
     });
   });
+
+  describe("standard entities and maxTotalExpansions", function () {
+    it("should parse 1200 &lt; / &gt; entities with default options", function () {
+      const xmlData = `<root>${'&lt;&gt;'.repeat(600)}</root>`;
+
+      const result = new XMLParser().parse(xmlData);
+
+      expect(result.root).toEqual('<>'.repeat(600));
+    });
+
+    it("should count &lt; / &gt; entities toward a user-set maxTotalExpansions", function () {
+      const xmlData = `<root>${'&lt;&gt;'.repeat(600)}</root>`;
+
+      const parser = new XMLParser({
+        processEntities: {
+          enabled: true,
+          maxTotalExpansions: 1000
+        }
+      });
+
+      expect(function () {
+        parser.parse(xmlData);
+      }).toThrowError(/Entity expansion limit exceeded: \d+ > 1000/);
+    });
+  });
 });
