@@ -1,4 +1,5 @@
 import {XMLParser, XMLBuilder} from "../src/fxp.js";
+import EntitiesParser from "../src/v6/EntitiesParser.js";
 
 describe("XMLParser Entities", function() {
 
@@ -151,6 +152,54 @@ describe("XMLParser Entities", function() {
         const parser = new XMLParser();
         let result = parser.parse(xmlData);
         // console.log(result);
+        expect(result).toEqual(expected);
+    });
+
+    it("should escape regex char from entity name", function() {
+        const xmlData = `<?xml version="1.0"?>
+<!DOCTYPE foo [
+  <!ENTITY l. "<img src=x onerror=alert(1)>">
+]>
+<root>
+  <text>Hello &lt;b&gt;World&lt;/b&gt;</text>
+</root>`;
+
+        const expected = {
+            "?xml": "",
+            "root": {
+                "text": "Hello <b>World</b>"
+            }
+        };
+
+        const options = {
+
+        };
+        const parser = new XMLParser(options);
+        let result = parser.parse(xmlData);
+        //console.log(JSON.stringify(result,null,4));
+        expect(result).toEqual(expected);
+    });
+
+    it("should only replace DOCTYPE entity having regex char in name with exact match", function() {
+        const xmlData = `<?xml version="1.0"?>
+<!DOCTYPE foo [
+  <!ENTITY a.b "dot">
+  <!ENTITY a-b "dash">
+  <!ENTITY a:b "colon">
+]>
+<root>
+  <text>&axb; &a.b; &a-b; &a:b;</text>
+</root>`;
+
+        const expected = {
+            "?xml": "",
+            "root": {
+                "text": "&axb; dot dash colon"
+            }
+        };
+
+        const parser = new XMLParser();
+        let result = parser.parse(xmlData);
         expect(result).toEqual(expected);
     });
 
@@ -572,6 +621,18 @@ describe("XMLParser External Entities", function() {
 
         expect(result.note).toEqual(`><last`);
     });
+
+    it("should escape regex char from external entity name", function() {
+        const xmlData = `<note>&axb;&a.b;&aab;&a+b;&a(b;</note> `;
+
+        const parser = new XMLParser();
+        parser.addEntity("a.b", "dot");
+        parser.addEntity("a+b", "plus");
+        parser.addEntity("a(b", "paren");
+        let result = parser.parse(xmlData);
+
+        expect(result.note).toEqual(`&axb;dot&aab;plusparen`);
+    });
     it("should build by decoding '&' preserve mode", function() {
         const jsObj = [
             {
@@ -716,5 +777,15 @@ describe("XMLParser External Entities", function() {
         // console.log(JSON.stringify(result,null,4));
 
         expect(result).toEqual(expected);
+    });
+});
+
+describe("v6 EntitiesParser", function() {
+
+    it("should escape regex char from external entity name", function() {
+        const entitiesParser = new EntitiesParser(false);
+        entitiesParser.addExternalEntity("a.b", "dot");
+
+        expect(entitiesParser.parse("&axb;&a.b;&lt;")).toEqual("&axb;dot<");
     });
 });
