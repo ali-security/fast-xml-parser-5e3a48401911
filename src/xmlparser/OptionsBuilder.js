@@ -64,10 +64,10 @@ function normalizeProcessEntities(value) {
     if (typeof value === 'object' && value !== null) {
       return {
         enabled: value.enabled !== false, // default true if not specified
-        maxEntitySize: value.maxEntitySize ?? 10000,
-        maxExpansionDepth: value.maxExpansionDepth ?? 10000,
-        maxTotalExpansions: value.maxTotalExpansions ?? Infinity,
-        maxExpandedLength: value.maxExpandedLength ?? 100000,
+        maxEntitySize: Math.max(1, value.maxEntitySize ?? 10000),
+        maxExpansionDepth: Math.max(1, value.maxExpansionDepth ?? 10000),
+        maxTotalExpansions: Math.max(1, value.maxTotalExpansions ?? Infinity),
+        maxExpandedLength: Math.max(1, value.maxExpandedLength ?? 100000),
         allowedTags: value.allowedTags ?? null,
         tagFilter: value.tagFilter ?? null
       };

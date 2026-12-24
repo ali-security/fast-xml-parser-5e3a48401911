@@ -700,4 +700,79 @@ describe("XMLParser entity expansion security", function () {
       }).toThrowError(/Entity expansion limit exceeded: \d+ > 1000/);
     });
   });
+
+  // =================================================================
+  // ZERO-VALUED LIMITS (CVE-2026-33349)
+  // =================================================================
+
+  describe("Limits set to 0", function () {
+    it("should not disable the maxEntitySize check when set to 0", function () {
+      const xmlData = `<!DOCTYPE foo [<!ENTITY big "AB">]><root>&big;</root>`;
+
+      const parser = new XMLParser({
+        processEntities: {
+          maxEntitySize: 0
+        }
+      });
+
+      expect(function () {
+        parser.parse(xmlData);
+      }).toThrowError(/Entity "big" size \(2\) exceeds maximum allowed size \(1\)/);
+    });
+
+    it("should not disable the maxTotalExpansions check when set to 0", function () {
+      const xmlData = `<!DOCTYPE foo [<!ENTITY e "x">]><root>&e;&e;</root>`;
+
+      const parser = new XMLParser({
+        processEntities: {
+          maxTotalExpansions: 0
+        }
+      });
+
+      expect(function () {
+        parser.parse(xmlData);
+      }).toThrowError(/Entity expansion limit exceeded: 2 > 1$/);
+    });
+
+    it("should not disable the maxExpandedLength check when set to 0", function () {
+      const entity = 'A'.repeat(1000);
+      const xmlData = `<!DOCTYPE foo [<!ENTITY big "${entity}">]><root>&big;</root>`;
+
+      const parser = new XMLParser({
+        processEntities: {
+          maxExpandedLength: 0
+        }
+      });
+
+      expect(function () {
+        parser.parse(xmlData);
+      }).toThrowError(/Total expanded content size exceeded: \d+ > 1$/);
+    });
+
+    it("should clamp zero and negative limits to 1", function () {
+      const parser = new XMLParser({
+        processEntities: {
+          maxEntitySize: 0,
+          maxExpansionDepth: 0,
+          maxTotalExpansions: -5,
+          maxExpandedLength: 0
+        }
+      });
+      const entityConfig = parser.options.processEntities;
+
+      expect(entityConfig.maxEntitySize).toEqual(1);
+      expect(entityConfig.maxExpansionDepth).toEqual(1);
+      expect(entityConfig.maxTotalExpansions).toEqual(1);
+      expect(entityConfig.maxExpandedLength).toEqual(1);
+    });
+
+    it("should keep the default limits when they are not set", function () {
+      const entityConfig = new XMLParser({ processEntities: {} }).options.processEntities;
+
+      expect(entityConfig.maxEntitySize).toEqual(10000);
+      expect(entityConfig.maxExpansionDepth).toEqual(10000);
+      expect(entityConfig.maxTotalExpansions).toEqual(Infinity);
+      expect(entityConfig.maxExpandedLength).toEqual(100000);
+    });
+  });
 });
